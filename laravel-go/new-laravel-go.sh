@@ -100,6 +100,14 @@ replace_go_db_driver() { # replace_go_db_driver "bootstrap/app.go" "from" "to"
   fi
 }
 
+ensure_gitignore_entry() { # ensure_gitignore_entry "pattern"
+  local pattern="$1"
+  [[ -f ".gitignore" ]] || return 0
+  if ! grep -Fxq "$pattern" ".gitignore"; then
+    printf '\n%s\n' "$pattern" >>".gitignore"
+  fi
+}
+
 install_laravel_cli() {
   command -v curl >/dev/null 2>&1 || {
     echo "❌ Error: 'curl' is required to install the Laravel CLI."
@@ -250,7 +258,14 @@ while true; do
   break
 done
 
-MODULE_NAME=$(ask "Go module path" "$NAME")
+while true; do
+  MODULE_NAME=$(ask "Go module path" "$NAME")
+  if [[ ! "$MODULE_NAME" =~ ^[a-zA-Z0-9][a-zA-Z0-9._/-]*$ ]] || [[ "$MODULE_NAME" == *"//"* ]] || [[ "$MODULE_NAME" == */ ]]; then
+    echo "❌ Invalid Go module path: '$MODULE_NAME'. Use a valid module path without spaces (e.g. 'example-app' or 'github.com/user/app')."
+    continue
+  fi
+  break
+done
 
 while true; do
   DIR=$(ask "Target directory" "$PWD/$NAME")
@@ -336,12 +351,12 @@ if [[ "$DB_CHOICE" == "sqlite" ]]; then
   replace_go_db_driver "bootstrap/app.go" "postgres" "sqlite"
   if [[ -f "go.mod" ]]; then
     echo "📦 Tidying Go modules for SQLite driver..."
-    go mod tidy >/dev/null 2>&1 || true
+    if ! go mod tidy; then
+      echo "⚠️  'go mod tidy' failed (check network/proxy access and run 'go mod tidy' manually)."
+    fi
   fi
   mkdir -p storage/app
-  if [[ -f ".gitignore" ]] && ! grep -q "sqlite" ".gitignore"; then
-    printf '\n/storage/app/*.sqlite*\n' >>".gitignore"
-  fi
+  ensure_gitignore_entry "/storage/app/*.sqlite*"
   for env_file in .env .env.example; do
     if [[ -f "$env_file" ]]; then
       unset_env_var "$env_file" "DB_CONNECTION"
@@ -392,6 +407,8 @@ if [[ "$RUN_MIGRATIONS" == "Y" ]]; then
     fi
   fi
 fi
+
+ensure_gitignore_entry ".DS_Store"
 
 if [[ "$INIT_GIT" == "Y" ]]; then
   if [[ ! -d ".git" ]]; then
