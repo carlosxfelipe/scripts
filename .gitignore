@@ -1,2 +1,5 @@
 # macOS system files
 .DS_Store
+
+# Video outputs from convert-xcode-video-whatsapp
+*.mp4

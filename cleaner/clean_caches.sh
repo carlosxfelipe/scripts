@@ -21,6 +21,12 @@ if command -v npm >/dev/null 2>&1; then
   npm cache clean --force
 fi
 rm -rf ~/.npm/_npx
+rm -rf ~/.npm/_logs
+if [ "$OS" = "Darwin" ]; then
+  rm -rf ~/Library/Caches/node-gyp
+else
+  rm -rf ~/.cache/node-gyp
+fi
 if command -v pnpm >/dev/null 2>&1; then
   pnpm store prune
 fi
@@ -51,6 +57,7 @@ rm -rf ~/.pub-cache/hosted/
 
 echo "🤖 6. Cleaning Android & SDKMAN..."
 rm -rf ~/.gradle/caches/
+rm -rf ~/.gradle/wrapper/dists/
 if [ "$OS" = "Darwin" ]; then
   ANDROID_SDK="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 else
@@ -90,6 +97,34 @@ fi
 echo "🍺 10. Cleaning Homebrew..."
 if command -v brew >/dev/null 2>&1; then
   brew cleanup --prune=all
+fi
+
+if [ "$OS" = "Darwin" ]; then
+  echo "🍎 11. Cleaning Xcode & Swift..."
+  if pgrep -x "Xcode" >/dev/null 2>&1; then
+    echo "⚠️  Xcode is running. Skipping DerivedData and Xcode caches to avoid corrupting active builds."
+  else
+    if [ -d ~/Library/Developer/Xcode/DerivedData ]; then
+      rm -rf ~/Library/Developer/Xcode/DerivedData/*
+    fi
+    rm -rf ~/Library/Caches/com.apple.dt.Xcode
+    rm -rf ~/Library/Developer/CoreSimulator/Caches
+  fi
+  rm -rf ~/Library/Caches/org.swift.swiftpm
+  rm -rf ~/Library/org.swift.swiftpm
+  rm -rf ~/Library/Caches/CocoaPods
+  if command -v xcrun >/dev/null 2>&1; then
+    xcrun simctl delete unavailable 2>/dev/null
+  fi
+fi
+
+echo "🧰 12. Cleaning JetBrains & Playwright caches..."
+if [ "$OS" = "Darwin" ]; then
+  rm -rf ~/Library/Caches/JetBrains
+  rm -rf ~/Library/Caches/ms-playwright
+else
+  rm -rf ~/.cache/JetBrains
+  rm -rf ~/.cache/ms-playwright
 fi
 
 echo "✨ Cleanup completed successfully!"
